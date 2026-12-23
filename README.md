@@ -63,6 +63,20 @@ Remove-Item Env:PAGES_BUILD
 
 Перенесите содержимое `out/` в пустой каталог `buyer-dashboard/` в корне сайта, сохранив структуру `_next/` и `materials/`. Настройте выдачу `index.html` при открытии каталога и стандартные MIME-типы для CSS, JS, WOFF2 и PDF. При изменении пути обновите basePath в next.config.ts до сборки. Для проверки укажите URL с завершающим слешем в TEST_URL и выполните `pnpm test`.
 
+## Сборка для отдельного домена
+
+Для размещения в корне отдельного сайта выполните в PowerShell
+
+```powershell
+Remove-Item Env:PAGES_BUILD -ErrorAction SilentlyContinue
+$env:STATIC_SITE = "1"
+pnpm build
+if ($LASTEXITCODE -ne 0) { throw "Ошибка сборки" }
+Remove-Item Env:STATIC_SITE
+```
+
+Скопируйте содержимое `out/` в корневой каталог статического сайта. Ссылки на стили, скрипты и PDF в этой сборке начинаются с `/`.
+
 ## Альтернативная публикация на GitHub Pages
 
 Для повторной публикации из корня клонированного репозитория нужны права записи в origin. Пример для PowerShell после установки зависимостей.
