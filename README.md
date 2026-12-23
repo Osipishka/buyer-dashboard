@@ -1,6 +1,6 @@
 # Складно · кабинет покупателя
 
-[Открыть демо](https://osipishka.github.io/buyer-dashboard/) · [Исходный код](https://github.com/Osipishka/buyer-dashboard)
+[Открыть демо](https://daev.94-29-43-64.sslip.io/buyer-dashboard/) · [Исходный код](https://github.com/Osipishka/buyer-dashboard)
 
 Кабинет показывает заявку №853933, предложения поставщиков и учебный PDF. Все данные вымышлены. Счёт не предназначен для оплаты.
 
@@ -48,7 +48,22 @@ pnpm check
 
 Команда запускает ESLint, TypeScript, сборку и Playwright. Тестовый сервер использует порт 3178. На Windows используется Chrome из Program Files. На других системах или при отсутствии Chrome предварительно выполните `pnpm exec playwright install chromium --only-shell`.
 
-## Публикация на GitHub Pages
+## Публикация на сервере
+
+Основное демо размещено в каталоге `/buyer-dashboard/` действующего HTTPS-сайта. Caddy передаёт запросы приложению Node.js. Для кабинета сервер выдаёт файлы статической сборки, включая PDF. Остальные запросы обслуживает основной сайт.
+
+Чтобы воспроизвести публикацию на своём HTTPS-хостинге, выполните в PowerShell после установки зависимостей
+
+```powershell
+$env:PAGES_BUILD = "1"
+pnpm build
+if ($LASTEXITCODE -ne 0) { throw "Ошибка сборки" }
+Remove-Item Env:PAGES_BUILD
+```
+
+Перенесите содержимое `out/` в пустой каталог `buyer-dashboard/` в корне сайта, сохранив структуру `_next/` и `materials/`. Настройте выдачу `index.html` при открытии каталога и стандартные MIME-типы для CSS, JS, WOFF2 и PDF. При изменении пути обновите basePath в next.config.ts до сборки. Для проверки укажите URL с завершающим слешем в TEST_URL и выполните `pnpm test`.
+
+## Альтернативная публикация на GitHub Pages
 
 Для повторной публикации из корня клонированного репозитория нужны права записи в origin. Пример для PowerShell после установки зависимостей.
 
@@ -60,7 +75,7 @@ Remove-Item Env:PAGES_BUILD
 pnpm dlx gh-pages -d out --nojekyll
 ```
 
-Команда публикует содержимое out в ветку gh-pages. В настройках репозитория выберите Pages → Deploy from a branch → gh-pages → / (root). Файл .nojekyll сохраняет доступ к каталогу _next. Если изменили имя репозитория, обновите basePath в next.config.ts. Для проверки опубликованной версии выполните `$env:TEST_URL = "https://osipishka.github.io/buyer-dashboard/"`, затем `pnpm test`.
+Команда публикует содержимое out в ветку gh-pages. В настройках репозитория выберите Pages → Deploy from a branch → gh-pages → / (root). Файл .nojekyll сохраняет доступ к каталогу _next. Если изменили имя репозитория, обновите basePath в next.config.ts. Для проверки основного демо выполните `$env:TEST_URL = "https://daev.94-29-43-64.sslip.io/buyer-dashboard/"`, затем `pnpm test`.
 
 ## Ограничения
 

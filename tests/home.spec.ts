@@ -2,6 +2,31 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import order from "../src/data/order.json";
 
+test("Загрузка страницы, стилей, шрифтов и скриптов", async ({ page }) => {
+  const failures: string[] = [];
+  page.on("pageerror", error => failures.push(error.message));
+  page.on("response", response => {
+    if (response.status() >= 400) {
+      failures.push(response.status() + " " + response.url());
+    }
+  });
+  page.on("requestfailed", request => {
+    failures.push(request.url() + " " + request.failure()?.errorText);
+  });
+  const response = await page.goto("./");
+  expect(response?.status()).toBe(200);
+  await expect(page.locator(".overview")).toHaveCSS("display", "grid");
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  expect(await page.evaluate(() =>
+    Array.from(document.fonts).some(font =>
+      font.family.includes("Manrope") && font.status === "loaded"
+    )
+  )).toBe(true);
+  await page.getByRole("button", { name: /Подобраны/ }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(9);
+  expect(failures).toEqual([]);
+});
+
 test("Заявка, сумма и оригинал счёта", async ({ page }) => {
   await page.goto("./");
   await expect(page.getByRole("heading", { name: /853933/ })).toBeVisible();
