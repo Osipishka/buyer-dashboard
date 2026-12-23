@@ -1,11 +1,44 @@
+# Зависимости и кэш
 node_modules/
+.npm/
+.pnpm-store/
+.turbo/
+.cache/
+
+# Сборка Next.js и TypeScript
 .next/
 dist/
 out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Локальные настройки и ключи
 .env*
 !.env.example
 .vercel/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Локальные базы данных
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Логи и результаты тестов
 *.log
-*.tsbuildinfo
 coverage/
+playwright-report/
+test-results/
+
+# Файлы редакторов и ОС
+.idea/
+.vscode/
 .DS_Store
+Thumbs.db
+Desktop.ini
