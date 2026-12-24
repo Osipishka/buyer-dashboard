@@ -119,3 +119,81 @@ test("Без WebGL доступна иллюстрация и информаци
   await expect(details.locator("h3")).toHaveText(order.items[4].supplierName!);
   await expect(details.locator("dd").last()).toHaveText("5 880 ₽");
 });
+
+test("Предпросмотр счёта показывает страницу PDF", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Просмотр счёта" }).click();
+  await expect(page.getByLabel("Счёт на оплату", { exact: true })).toBeVisible({ timeout: 15000 });
+});
+
+test("План отгрузки считает будни и сохраняет состав партий", async ({ page }) => {
+  await page.goto("./");
+  await page.locator(".plan-open").click();
+  const plan = page.getByRole("dialog", { name: "План отгрузки" });
+  await plan.locator("input").fill("2026-03-13");
+  await expect(plan.locator(".plan-highlight strong")).toHaveText(/17.*18.*мар/);
+  const groups = plan.locator("details");
+  await expect(groups).toHaveCount(2);
+  await expect(groups.first().locator("summary b")).toHaveText("65 844 ₽");
+  await expect(groups.last().locator("summary b")).toHaveText("65 942 ₽");
+  await groups.first().locator("summary").click();
+  await expect(plan.locator(".manifest:visible")).toHaveCount(7);
+  await plan.getByText("Всё вместе").click();
+  await expect(groups).toHaveCount(1);
+  await expect(plan.locator(".plan-highlight strong")).toHaveText(/20.*24.*мар/);
+  const downloading = page.waitForEvent("download");
+  await plan.getByText("Скачать CSV").click();
+  const csv = await readFile(await (await downloading).path(), "utf8");
+  expect(csv.split("\r\n")).toHaveLength(11);
+  expect(csv).toContain("Вне плана");
+  expect(csv).toContain("2026-03-13");
+  await plan.locator("input").fill("");
+  await expect(plan.getByText("Скачать CSV")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".invoice strong")).toHaveText("131 786 ₽");
+  await page.getByLabel("Сменить этап").selectOption("0");
+  await expect(page.locator(".plan-open")).toHaveCount(0);
+});
+
+test("Кнопка разреза и масштаб колёсиком в обоих режимах", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  test.skip(!await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2")), "WebGL 2 недоступен");
+  await page.locator("#position-3").click();
+  const studio = page.locator(".studio:visible");
+  const canvas = studio.locator("canvas");
+  const cut = studio.getByRole("button", { name: "В разрезе" });
+  const area = () => canvas.evaluate((source: HTMLCanvasElement) => {
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    ctx.drawImage(source, 0, 0, 120, 100);
+    return ctx.getImageData(0, 0, 120, 100).data.filter((v, i) => i % 4 === 3 && v > 100).length;
+  });
+  for (const expanded of [false, true]) {
+    if (expanded) await studio.getByLabel("На весь экран").click();
+    await expect(cut).toBeVisible();
+    expect(await cut.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    await canvas.hover();
+    const before = await area();
+    expect(before).toBeGreaterThan(0);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(area).toBeGreaterThan(before);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(area).toBeCloseTo(before, -1);
+  }
+});
+
+test("Разрез доступен для отводов, скрыт для тройника", async ({ page }) => {
+  await page.goto("./");
+  test.skip(!await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2")), "WebGL 2 недоступен");
+  await page.locator("#position-3").click();
+  const panel = page.locator(".details-pane:visible");
+  const button = panel.getByRole("button", {name:"В разрезе"});
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await panel.locator("canvas").press("ArrowRight");
+  await panel.getByRole("button", {name:"Вернуть исходный ракурс"}).click();
+  await expect(panel.getByText("Без масштаба")).toBeVisible();
+  await panel.getByRole("button", {name:"Следующая позиция"}).click();
+  await panel.getByRole("button", {name:"Следующая позиция"}).click();
+  await expect(button).toHaveCount(0);
+});

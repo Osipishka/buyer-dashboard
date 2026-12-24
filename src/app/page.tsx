@@ -22,6 +22,7 @@ import { Popover } from "radix-ui";
 import order from "@/data/order.json";
 import { getOrder, money, scenarios, type Item } from "@/lib/order";
 import { ProductView, preview } from "./product-view";
+import { ShippingPlan } from "./shipping-plan";
 
 const { payer, invoice } = order;
 const payerName = payer.name.replace(
@@ -111,7 +112,7 @@ function Summary({
   step: number;
   showPending: () => void;
 }) {
-  const { count, total, paid } = getOrder(step);
+  const { items, count, total, paid } = getOrder(step);
   return (
     <section className="overview">
       <div className="status">
@@ -144,6 +145,7 @@ function Summary({
             ? "Уточняем цену тройника DN160/110. Пока ничего делать не нужно."
             : scenarios[step][1]}
         </p>
+        <ShippingPlan items={items} paid={paid} />
       </div>
       <div className="invoice">
         <div className="flex items-center gap-3 flex-wrap">

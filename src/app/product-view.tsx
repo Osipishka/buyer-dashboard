@@ -6,6 +6,7 @@ import {
   Minus,
   Maximize,
   Minimize,
+  Slice,
 } from "lucide-react";
 import type { mount } from "./fittings";
 
@@ -19,6 +20,9 @@ export function ProductView({ id }: { id: number }) {
   const pointer = useRef({ x: 0, y: 0 });
   const velocity = useRef({ speed: 0, time: 0 });
   const [expanded, expand] = useState(false);
+  const [cut, setCut] = useState(false);
+  const canCut = [1, 2, 3, 4, 6, 8].includes(id);
+  const section = canCut && cut;
   useEffect(() => {
     if (!expanded) return;
     const escape = (e: KeyboardEvent) => {
@@ -63,8 +67,22 @@ export function ProductView({ id }: { id: number }) {
     };
   }, []);
   useEffect(() => {
-    if (ready) viewer.current?.show(id);
-  }, [id, ready]);
+    if (ready) viewer.current?.show(id, section);
+  }, [id, ready, section]);
+  useEffect(() => {
+    const canvas = element.current;
+    if (!ready || !canvas) return;
+    function zoomWithWheel(event: WheelEvent) {
+      if (!event.deltaY || event.ctrlKey || event.metaKey || !viewer.current) return;
+      event.preventDefault();
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? 500 : 1;
+      const delta = Math.max(-180, Math.min(180, event.deltaY * unit));
+      viewer.current.zoom(Math.exp(-delta * 0.0018));
+    }
+    canvas.addEventListener("wheel", zoomWithWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", zoomWithWheel);
+  }, [ready]);
   return (
     <div
       className={expanded ? "studio expanded" : "studio"}
@@ -72,7 +90,7 @@ export function ProductView({ id }: { id: number }) {
     >
       <canvas
         ref={element}
-        aria-label="Иллюстрация товара. Для вращения используйте стрелки"
+        aria-label={section ? "Условный разрез без масштаба. Вращение стрелками" : "Иллюстрация товара. Для вращения используйте стрелки"}
         tabIndex={ready ? 0 : -1}
         onPointerDown={(e) => {
           velocity.current = { time: e.timeStamp, speed: 0 };
@@ -102,6 +120,7 @@ export function ProductView({ id }: { id: number }) {
           if (e.timeStamp - velocity.current.time < 70)
             viewer.current?.coast(velocity.current.speed);
         }}
+        onPointerCancel={() => { velocity.current.speed = 0; }}
         onKeyDown={(e) => {
           const delta: Record<string, [number, number]> = {
             ArrowLeft: [-24, 0],
@@ -117,6 +136,11 @@ export function ProductView({ id }: { id: number }) {
       />
       {ready && (
         <>
+          {canCut && <button className="cut-mode" aria-pressed={section}
+            onClick={() => setCut(!cut)} title="Условный разрез, без масштаба">
+            <Slice size={15}/> В разрезе
+          </button>}
+          {section && <small className="cut-note">Без масштаба</small>}
           <span>
             <Rotate3D size={17} /> Вращайте
           </span>
@@ -136,7 +160,7 @@ export function ProductView({ id }: { id: number }) {
             <button
               aria-label="Вернуть исходный ракурс"
               title="Вернуть исходный ракурс"
-              onClick={() => viewer.current?.show(id)}
+              onClick={() => viewer.current?.show(id, section)}
             >
               <RotateCcw size={16} />
             </button>

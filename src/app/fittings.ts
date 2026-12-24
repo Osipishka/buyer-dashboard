@@ -4,7 +4,7 @@ import * as T from "three";
 // Lengths are relative to the bore radius. These are illustrative models.
 type Ring = [distance: number, radius: number, shade?: number];
 
-function tube(length: number, angle = 0, cap = false, double = false) {
+function tube(length: number, angle = 0, cap = false, double = false, section = false) {
   const lip: Ring[] = [
     [-1.17, 1],
     [-1.13, 1.01],
@@ -62,7 +62,7 @@ function tube(length: number, angle = 0, cap = false, double = false) {
   const vertices: number[] = [],
     colors: number[] = [],
     indices: number[] = [];
-  const sides = 96;
+  const sides = section ? 49 : 96;
   rings.forEach(([d, r, s = 1], i) => {
     const a = T.MathUtils.clamp((d - start) / radius, 0, bend);
     const offset = d - start - a * radius;
@@ -72,7 +72,7 @@ function tube(length: number, angle = 0, cap = false, double = false) {
       Math.abs(s),
     );
     for (let j = 0; j < sides; j++) {
-      const phi = (j * 2 * Math.PI) / sides;
+      const phi = section ? (j / (sides - 1) - 1) * Math.PI : (j * 2 * Math.PI) / sides;
       const u = r * Math.cos(phi);
       vertices.push(
         x + u * Math.cos(a),
@@ -80,13 +80,32 @@ function tube(length: number, angle = 0, cap = false, double = false) {
         r * Math.sin(phi),
       );
       colors.push(tint.r, tint.g, tint.b);
-      if (i) {
+      if (i && (!section || j < sides - 1)) {
         const p = i * sides + j,
           q = i * sides + ((j + 1) % sides);
         indices.push(p - sides, p, q, q, q - sides, p - sides);
       }
     }
   });
+  // Close the two exposed wall profiles with independent, flat-shaded faces.
+  if (section) {
+    for (const edge of [0, sides - 1]) {
+      const contour: T.Vector2[] = [];
+      rings.forEach((_, i) => {
+        const k = 3 * (i * sides + edge);
+        const point = new T.Vector2(vertices[k], vertices[k + 1]);
+        if (!contour.at(-1)?.equals(point))
+          contour.push(point);
+      });
+      const triangles = T.ShapeUtils.triangulateShape(contour, []);
+      const offset = vertices.length / 3;
+      for (const point of contour) {
+        vertices.push(point.x, point.y, 0);
+        colors.push(1, 0.53, 0.18);
+      }
+      for (const [a,b,c] of triangles) indices.push(offset+a, offset+b, offset+c);
+    }
+  }
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
   geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
@@ -95,7 +114,7 @@ function tube(length: number, angle = 0, cap = false, double = false) {
   return geo;
 }
 
-function model(id: number) {
+function model(id: number, section: boolean) {
   const group = new T.Group();
   const plastic = new T.MeshStandardMaterial({
     vertexColors: true,
@@ -103,7 +122,7 @@ function model(id: number) {
     side: T.DoubleSide,
   });
   const body = (length: number, angle = 0, cap = false, double = false) => {
-    const mesh = new T.Mesh(tube(length, angle, cap, double), plastic);
+    const mesh = new T.Mesh(tube(length, angle, cap, double, section), plastic);
     group.add(mesh);
     return mesh;
   };
@@ -131,7 +150,7 @@ function model(id: number) {
     cover.position.set(2.6, 1.27, 0);
     group.add(cover);
   } else body(id === 1 ? 10 : id === 2 ? 7.4 : 6.5).rotation.z = -1.24;
-  group.rotation.y = -0.66;
+  group.rotation.y = section ? -0.23 : -0.66;
   const bounds = new T.Box3().setFromObject(group, true);
   group.position.sub(bounds.getCenter(new T.Vector3()));
   const pivot = new T.Group();
@@ -207,14 +226,14 @@ export function mount(canvas: HTMLCanvasElement) {
     current.rotation.set(pitch, yaw, 0);
     renderer.render(scene, camera);
   }
-  function show(id: number) {
+  function show(id: number, section = false) {
     if (current) {
       scene.remove(current);
       clear(current);
     }
     camera.zoom = 1;
     camera.updateProjectionMatrix();
-    const part = model(id);
+    const part = model(id, section);
     current = part;
     scene.add(part);
     part.updateMatrixWorld();
