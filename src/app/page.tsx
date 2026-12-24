@@ -1,41 +1,73 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
+  ArrowRight,
   Building2,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   Download,
   Search,
   SlidersHorizontal,
+  Truck,
   X,
+  CircleCheck,
+  Info,
 } from "lucide-react";
 import { Popover } from "radix-ui";
 import order from "@/data/order.json";
 import { getOrder, money, scenarios, type Item } from "@/lib/order";
-import { Cargo } from "./cargo";
+import { ProductView, preview } from "./product-view";
 
 const { payer, invoice } = order;
+const payerName = payer.name.replace(/^ООО Учебный покупатель$/, "ООО «Покупатель»");
+const displaySku = (sku: string) => sku.replace(/^DEMO-/, "");
 const steps = ["Принята", "Подбор товаров", "Предложение", "Согласована"];
 
-function Header() {
+function Header({
+  step,
+  change,
+}: {
+  step: number;
+  change: (step: number) => void;
+}) {
   return (
     <header>
-      <div className="wrap flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="wrap flex items-center">
+        <div className="brand">
           <svg width="35" height="36" viewBox="0 0 36 36" aria-hidden="true">
-            <path fill="#79acff" d="M1 10 18 1l17 9-17 9z" />
-            <path fill="#4382ff" d="m1 14 15 8v13L1 27z" />
-            <path fill="#fff" d="m35 14-15 8v13l15-8z" />
+            <path fill="#ff612b" d="M1 9 18 0l17 9-17 9z" />
+            <path fill="#f3410b" d="M1 9l17 9v18L1 27z" />
+            <path fill="#ce3100" d="M35 9l-17 9v18l17-9z" />
+            <path
+              fill="white"
+              d="M9 13.3l9-4.8 9 4.8-7.5 4v9.2L18 28l-1.5-1.5v-9.2z"
+            />
           </svg>
-          <strong>Складно</strong>
-          <span className="subtitle">Кабинет покупателя</span>
+          Складно
         </div>
+        <label className="stage-selector">
+          <SlidersHorizontal size={16} /> <span>Сменить этап</span>{" "}
+          <ChevronDown size={14} />
+          <select
+            aria-label="Сменить этап"
+            value={step}
+            onChange={(event) => change(Number(event.target.value))}
+          >
+            {scenarios.map(([name], i) => (
+              <option key={i} value={i}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
         <Popover.Root>
           <Popover.Trigger className="payer">
             <Building2 size={18} />
-            {payer.name}
+            <span>{payerName}</span>
             <ChevronDown size={16} />
           </Popover.Trigger>
           <Popover.Portal>
@@ -46,12 +78,12 @@ function Header() {
               className="details panel"
             >
               <h2>Реквизиты плательщика</h2>
-              <p>{payer.name}</p>
+              <p>{payerName}</p>
               <dl>
                 {Object.entries({
                   ИНН: payer.inn,
                   КПП: payer.kpp,
-                  Адрес: payer.address,
+                  Адрес: payer.address.replace(/^Учебный адрес, /, ""),
                   "Эл. почта": payer.email,
                 }).map(([label, value]) => (
                   <div className="flex justify-between gap-2" key={label}>
@@ -60,7 +92,6 @@ function Header() {
                   </div>
                 ))}
               </dl>
-              <small>{payer.note}</small>
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
@@ -69,54 +100,185 @@ function Header() {
   );
 }
 
-function Position({ item }: { item: Item }) {
-  const {
-    clientName,
-    supplierName,
-    supplierSku,
-    quantity,
-    unit,
-    unitPriceKopecks,
-    lineTotalKopecks,
-    shippingEta,
-  } = item;
+function Summary({
+  step,
+  showPending,
+}: {
+  step: number;
+  showPending: () => void;
+}) {
+  const { count, total, paid } = getOrder(step);
   return (
-    <tr>
-      <td className="index">{String(item.id).padStart(2, "0")}</td>
-      <td data-label="В заявке">{clientName}</td>
-      <td data-label="Предложение">
-        {supplierName ? (
-          <>
-            {supplierName}
-            <small>{supplierSku}</small>
-          </>
-        ) : (
-          <span className="badge amber">
-            <Clock3 size={14} />
-            {item.status === "pending" ? "Ждёт подбора" : "Нет в наличии"}
+    <section className="overview">
+      <div className="status">
+        <div className="title">
+          <h1>Заявка №{order.number}</h1>
+          {step === 1 && (
+            <button
+              className="pending-link"
+              title="Показать позицию в подборе"
+              onClick={showPending}
+            >
+              Подобрано {count} из {order.totalCount} <ChevronRight size={15} />
+            </button>
+          )}
+        </div>
+        <ol aria-label="Обработка заявки">
+          {steps.map((label, i) => (
+            <li
+              className={i <= step ? "passed" : ""}
+              key={label}
+              aria-current={step === i ? "step" : undefined}
+            >
+              <b>{i < step ? <Check size={13} strokeWidth={3} /> : i + 1}</b>
+              {label}
+            </li>
+          ))}
+        </ol>
+        <p key={step} aria-live="polite">
+          {step === 1
+            ? "Уточняем цену тройника DN160/110. Пока ничего делать не нужно."
+            : scenarios[step][1]}
+        </p>
+      </div>
+      <div className="invoice">
+        <div className="flex items-center gap-3 flex-wrap">
+          <strong>{count ? money(total) : "Счёт готовится"}</strong>
+          {!!count && (
+            <span className={paid ? "badge ok" : "badge"}>
+              {paid ? "Оплачен" : "Не оплачен"}
+            </span>
+          )}
+        </div>
+        <p>
+          {!count
+            ? "Сумма появится после подбора."
+            : step === 1
+              ? "За 9 позиций. Сумма может измениться."
+              : "За 9 позиций без тройника DN160/110."}
+        </p>
+        {!!count && (
+          <a
+            className="download"
+            href={process.env.NEXT_PUBLIC_BASE_PATH + invoice.url}
+            download={`Счёт-${order.number}.pdf`}
+          >
+            <Download size={18} />
+            Скачать счёт <span>PDF</span>
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Details({
+  item,
+  index,
+  length,
+  move,
+  close,
+}: {
+  item: Item;
+  index: number;
+  length: number;
+  move: (by: number) => void;
+  close?: () => void;
+}) {
+  const matched = item.status === "matched";
+  const pending = item.status === "pending";
+  return (
+    <section className="details-pane" aria-label="Предложение поставщика">
+      <div className="pane-head">
+        <h2>Предложение поставщика</h2>
+        <div className="pager">
+          <span>
+            {index + 1} / {length}
           </span>
-        )}
-      </td>
-      <td data-label="Количество">
-        {quantity} {unit}
-      </td>
-      <td data-label="Цена за ед.">
-        {unitPriceKopecks === null ? "—" : money(unitPriceKopecks)}
-      </td>
-      <td data-label="Сумма">
-        {lineTotalKopecks === null ? "—" : money(lineTotalKopecks)}
-      </td>
-      <td data-label="Отгрузка">
-        {shippingEta ? (
-          <>
-            {shippingEta.split(" после")[0].replace("-", "–")}
-            <small>после оплаты</small>
-          </>
-        ) : (
-          "—"
-        )}
-      </td>
-    </tr>
+          <button
+            aria-label="Предыдущая позиция"
+            disabled={!index}
+            onClick={() => move(-1)}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <button
+            aria-label="Следующая позиция"
+            disabled={index === length - 1}
+            onClick={() => move(1)}
+          >
+            <ChevronRight size={18} />
+          </button>
+          {close && (
+            <button aria-label="Закрыть" onClick={close}>
+              <X size={20} />
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="feature">
+        <ProductView id={item.id} />
+        <div
+          className="product-copy"
+          key={item.id + item.status}
+          aria-live="polite"
+        >
+          <span className={matched ? "match" : "match waiting"}>
+            {matched ? <CircleCheck size={16} /> : <Clock3 size={16} />}
+            {matched ? "Подобрано" : pending ? "Ждёт подбора" : "Нет в наличии"}
+          </span>
+          <h3>{item.supplierName ?? item.clientName}</h3>
+          <p>
+            {item.supplierSku
+              ? "Арт. " + displaySku(item.supplierSku)
+              : pending
+                ? "Предложение ещё не поступило."
+                : "Поставщик подтвердил отсутствие товара."}
+          </p>
+        </div>
+      </div>
+      <div className="comparison">
+        <div>
+          <small>В вашей заявке</small>
+          {item.clientName}
+        </div>
+        <ArrowRight size={20} />
+        <div>
+          <small>У поставщика</small>
+          {item.supplierName ?? (pending ? "Ожидаем ответ" : "Нет в наличии")}
+        </div>
+      </div>
+      <dl className="amounts" key={item.id + "-" + item.status}>
+        <div>
+          <dt>Количество</dt>
+          <dd>
+            {item.quantity} {item.unit}
+          </dd>
+        </div>
+        <div>
+          <dt>Цена за ед.</dt>
+          <dd>
+            {item.unitPriceKopecks === null
+              ? "—"
+              : money(item.unitPriceKopecks)}
+          </dd>
+        </div>
+        <div>
+          <dt>Сумма</dt>
+          <dd>
+            {item.lineTotalKopecks === null
+              ? "—"
+              : money(item.lineTotalKopecks)}
+          </dd>
+        </div>
+      </dl>
+      <div className="shipping">
+        {matched ? <Truck size={20} /> : <Info size={19} />}
+        {item.shippingEta
+          ? "Отгрузка через " + item.shippingEta.replace("-", "–")
+          : "Позиция не включена в сумму счёта"}
+      </div>
+    </section>
   );
 }
 
@@ -124,8 +286,10 @@ export default function Home() {
   const [step, setStep] = useState(1);
   const [filter, setFilter] = useState(0);
   const [query, setQuery] = useState("");
-  const { items, count, total, paid } = getOrder(step);
-  const [title, note] = scenarios[step];
+  const [selected, select] = useState(3);
+  const [mobile, setMobile] = useState(false);
+  const popup = useRef<HTMLDialogElement>(null);
+  const { items, count } = getOrder(step);
   const visible = items.filter(
     (item) =>
       (!filter || (item.status === "matched") === (filter === 1)) &&
@@ -134,115 +298,64 @@ export default function Home() {
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
-  const labels = [
-    "Все",
-    "Подобраны",
-    step < 2 ? "Ждут подбора" : "Нет в наличии",
-  ];
-  const reset = () => {
+  const index = Math.max(
+    0,
+    visible.findIndex((item) => item.id === selected),
+  );
+  const item = visible[index];
+  function reset() {
     setQuery("");
     setFilter(0);
-  };
-
+  }
+  function choose(id: number) {
+    select(id);
+    if (matchMedia("(max-width: 820px)").matches) {
+      setMobile(true);
+      popup.current?.showModal();
+      popup.current?.scrollTo(0, 0);
+    }
+  }
+  function move(by: number) {
+    const target = visible[index + by];
+    if (!target) return;
+    select(target.id);
+    if (!mobile)
+      document
+        .getElementById("position-" + target.id)
+        ?.scrollIntoView({ block: "nearest" });
+    popup.current?.scrollTo(0, 0);
+  }
+  const details = { item, index, length: visible.length };
   return (
     <>
-      <Header />
+      <Header
+        step={step}
+        change={(i) => {
+          setStep(i);
+          reset();
+        }}
+      />
       <main className="wrap">
-        <div className="intro">
-          <h1>Заявка №{order.number}</h1>
-          <label className="demo">
-            <SlidersHorizontal size={16} /> Демо-режим <ChevronDown size={16} />
-            <select
-              aria-label="Демонстрация этапов"
-              value={step}
-              onChange={(event) => {
-                setStep(Number(event.target.value));
-                reset();
-              }}
-            >
-              {scenarios.map(([name], i) => (
-                <option key={i} value={i}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="overview" aria-live="polite">
-          <section className="panel progress">
-            <Cargo />
-            <div className="copy">
-              <div className="eyebrow">Статус заявки</div>
-              <h2>{title}</h2>
-              <p>{note}</p>
-            </div>
-            <ol>
-              {steps.map((label, i) => (
-                <li
-                  key={label}
-                  aria-current={step === i ? "step" : undefined}
-                  className={i < step ? "done" : i === step ? "current" : ""}
-                >
-                  <b>
-                    {i < step ? <Check size={16} strokeWidth={3} /> : i + 1}
-                  </b>
-                  {label}
-                </li>
-              ))}
-            </ol>
-          </section>
-          <section className="panel invoice">
-            <div className="flex items-center justify-between gap-1">
-              <h2>Счёт</h2>
-              <span className={"badge " + (paid ? "green" : "amber")}>
-                {paid ? "Оплачен" : count ? "Не оплачен" : "Готовится"}
-              </span>
-            </div>
-            <strong>{count ? money(total) : "Сумма уточняется"}</strong>
-            <p>
-              {!count
-                ? "Счёт появится после подбора товаров."
-                : step === 1
-                  ? "За 9 позиций. После подбора последней позиции сумма может измениться."
-                  : "За 9 позиций. Товар без предложения в счёт не включён."}
-            </p>
-            {count > 0 && (
-              <a
-                className="download"
-                href={process.env.NEXT_PUBLIC_BASE_PATH + invoice.url}
-                download={invoice.filename}
-              >
-                <Download size={18} />
-                Скачать счёт <span>PDF</span>
-              </a>
-            )}
-            <small>
-              {count ? "№ " + invoice.number + " · " : ""}Учебный, не для оплаты
-            </small>
-          </section>
-        </div>
-        <section className="panel products">
-          <div className="toolbar">
-            <h2>Состав заявки</h2>
-            <div className="filters">
-              {labels.map((label, i) => (
-                <button
-                  key={i}
-                  aria-pressed={i === filter}
-                  onClick={() => setFilter(i)}
-                >
-                  {label}{" "}
-                  <span>{[items.length, count, items.length - count][i]}</span>
-                </button>
-              ))}
-            </div>
+        <Summary
+          step={step}
+          showPending={() => {
+            setQuery("");
+            setFilter(2);
+            choose(items.find((i) => i.status === "pending")!.id);
+          }}
+        />
+        <div className="workspace">
+          <section className="positions">
+            <h2>
+              Позиции заявки <span>{items.length}</span>
+            </h2>
             <label className="search">
               <Search size={18} />
               <input
                 aria-label="Поиск по товарам"
-                placeholder="Поиск по товарам"
+                placeholder="Название или артикул"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(e) => setQuery(e.target.value)}
               />
               {query && (
                 <button
@@ -253,43 +366,96 @@ export default function Home() {
                 </button>
               )}
             </label>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                {[
-                  "№",
-                  "В вашей заявке",
-                  "Предложение поставщика",
-                  "Кол-во",
-                  "Цена за ед.",
-                  "Сумма",
-                  "Отгрузка",
-                ].map((label) => (
-                  <th key={label}>{label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((item) => (
-                <Position key={item.id} item={item} />
+            <div className="filters">
+              {[
+                "Все",
+                "Подобраны",
+                step < 2 ? "Ждут подбора" : "Нет в наличии",
+              ].map((label, i) => (
+                <button
+                  key={i}
+                  aria-pressed={i === filter}
+                  onClick={() => setFilter(i)}
+                >
+                  {label}{" "}
+                  <span>{[items.length, count, items.length - count][i]}</span>
+                </button>
               ))}
-            </tbody>
-          </table>
-          {!visible.length && (
-            <div className="text-center p-8">
-              Нет подходящих позиций.{" "}
-              <button className="text-blue-700 underline" onClick={reset}>
-                Сбросить фильтры
-              </button>
             </div>
-          )}
-          <footer>
-            Итого по всей заявке{" "}
-            {count ? <strong>{money(total)}</strong> : "· Ожидаем цены"}
-          </footer>
-        </section>
+            <table aria-label="Товары из заявки">
+              <tbody>
+                {visible.map((row) => (
+                  <tr key={row.id}>
+                    <td>
+                      <button
+                        className="position"
+                        id={"position-" + row.id}
+                        aria-pressed={item.id === row.id}
+                        onClick={() => choose(row.id)}
+                      >
+                        <span
+                          className="thumb"
+                          style={{ backgroundImage: preview(row.id) }}
+                        />
+                        <span className="name">
+                          {row.clientName}
+                          <small>
+                            {row.quantity} {row.unit}
+                            {row.supplierSku && " · Арт. " + displaySku(row.supplierSku)}
+                          </small>
+                        </span>
+                        {row.lineTotalKopecks === null ? (
+                          <span className="missing">
+                            {row.status === "pending"
+                              ? "В подборе"
+                              : "Нет в наличии"}
+                          </span>
+                        ) : (
+                          <b>{money(row.lineTotalKopecks)}</b>
+                        )}
+                        <ChevronRight size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!item && (
+              <div className="empty">
+                Нет подходящих позиций.{" "}
+                <button onClick={reset}>Сбросить фильтры</button>
+              </div>
+            )}
+          </section>
+          <div className="desktop">
+            {item && !mobile ? (
+              <Details {...details} move={move} />
+            ) : (
+              !item && (
+                <div className="empty">
+                  Измените запрос или выберите другой фильтр
+                </div>
+              )
+            )}
+          </div>
+        </div>
       </main>
+      <dialog
+        aria-label="Карточка товара"
+        ref={popup}
+        onClose={() => setMobile(false)}
+        onClick={(e) => {
+          if (e.target === popup.current) popup.current?.close();
+        }}
+      >
+        {mobile && item && (
+          <Details
+            {...details}
+            move={move}
+            close={() => popup.current?.close()}
+          />
+        )}
+      </dialog>
     </>
   );
 }

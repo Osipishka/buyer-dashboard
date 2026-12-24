@@ -5,6 +5,7 @@ const standaloneSite = process.env.STATIC_SITE === "1";
 const basePath = pages ? "/buyer-dashboard" : "";
 
 export default {
+  devIndicators: false,
   poweredByHeader: false,
   turbopack: { root: process.cwd() },
   ...((pages || standaloneSite) && { output: "export", basePath }),
