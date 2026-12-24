@@ -50,9 +50,11 @@ function InvoicePage({ url }: { url: string }) {
 export function InvoicePreview({
   url,
   number,
+  paid,
 }: {
   url: string;
   number: string;
+  paid: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -84,6 +86,7 @@ export function InvoicePreview({
             <X size={18} />
           </button>
         </div>
+        {paid && <p className="pdf-note">В демо счёт оплачен. В исходном PDF сохранён статус «Не оплачен» на дату выставления.</p>}
         {open && <InvoicePage url={url} />}
       </dialog>
     </>

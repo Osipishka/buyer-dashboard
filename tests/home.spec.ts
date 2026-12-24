@@ -49,7 +49,7 @@ test("Заявка, сумма и оригинал счёта", async ({ page })
   const event = page.waitForEvent("download");
   await page.getByText("Скачать счёт", { exact: false }).click();
   const pdf = await event;
-  expect(pdf.suggestedFilename()).toBe(`Счёт-${order.number}.pdf`);
+  expect(pdf.suggestedFilename()).toBe(`Счёт-${order.invoice.number}.pdf`);
   expect(
     (await readFile(await pdf.path())).equals(
       await readFile("public/materials/invoice-demo.pdf"),
@@ -59,9 +59,10 @@ test("Заявка, сумма и оригинал счёта", async ({ page })
 
 test("Поиск, фильтрация, плательщик и этапы", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: /Покупатель/ }).click();
+  await page.getByRole("button", { name: order.payer.name }).click();
   await expect(page.getByText(order.payer.email)).toBeVisible();
-  await expect(page.locator("body")).not.toContainText(/демо|учебн|DEMO-|вымышлен/i, { useInnerText: true });
+  await expect(page.getByText(order.payer.address)).toBeVisible();
+  await expect(page.locator(".details p")).toHaveText(order.payer.name);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /Ждут подбора/ }).click();
   const rows = page.locator("tbody tr");
@@ -71,14 +72,42 @@ test("Поиск, фильтрация, плательщик и этапы", asy
   await page.getByRole("textbox").fill("demo-008");
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("48 700 ₽");
+  await expect(rows).toContainText("DEMO-008");
   const demo = page.getByLabel("Сменить этап");
   await demo.selectOption("0");
+  await expect(page.getByLabel("Статус оплаты (демо)")).toHaveCount(0);
   await expect(page.locator("a[download]")).toHaveCount(0);
   await expect(rows).toHaveCount(10);
   await demo.selectOption("2");
   await expect(rows.last()).toContainText("Нет в наличии");
   await demo.selectOption("3");
-  await expect(page.locator(".invoice .badge")).toHaveText("Оплачен");
+  await expect(page.locator(".invoice .badge span")).toHaveText("Не оплачен");
+});
+
+test("Этап заявки и оплата меняются независимо", async ({ page }) => {
+  await page.goto("./");
+  const stage = page.getByLabel("Сменить этап");
+  const payment = page.getByLabel("Статус оплаты (демо)");
+  const current = page.locator('li[aria-current="step"]');
+  await expect(payment).toHaveValue(order.paymentStatus);
+  await expect(page.locator(".invoice-id")).toContainText(order.invoice.number);
+  await stage.selectOption("3");
+  await expect(current).toContainText("Согласована");
+  await expect(payment).toHaveValue("unpaid");
+  await expect(page.locator(".invoice")).toContainText("начнётся после оплаты");
+  await payment.selectOption("paid");
+  await expect(current).toContainText("Согласована");
+  await expect(page.locator(".invoice .badge span")).toHaveText("Оплачен");
+  await expect(page.locator(".invoice")).toContainText("готовят к отгрузке");
+  await page.getByRole("button", { name: "Просмотр счёта" }).click();
+  await expect(page.locator(".pdf-window .pdf-note")).toContainText("Не оплачен");
+  await page.keyboard.press("Escape");
+  await stage.selectOption("2");
+  await expect(payment).toHaveValue("paid");
+  await payment.selectOption("unpaid");
+  await expect(current).toContainText("Предложение");
+  await expect(page.locator(".invoice .pdf-note")).toHaveCount(0);
+  await expect(page.locator(".invoice strong")).toHaveText("131 786 ₽");
 });
 
 test("Выбор товара, переход по списку и позиция без цены", async ({ page }) => {
@@ -86,6 +115,7 @@ test("Выбор товара, переход по списку и позици�
   await page.locator("#position-3").click();
   const details = page.locator(".details-pane:visible");
   await expect(details.locator("h3")).toHaveText(order.items[2].supplierName!);
+  await expect(details).toContainText(order.items[2].supplierSku!);
   await expect(details.locator("dd").last()).toHaveText("4 920 ₽");
   await details.getByRole("button", { name: "Следующая позиция" }).click();
   await expect(details.locator("h3")).toHaveText(order.items[3].supplierName!);

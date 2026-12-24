@@ -26,11 +26,6 @@ import { ShippingPlan } from "./shipping-plan";
 import { DesignPicker, OrderBreakdown, ProductSpecs, useDesign } from "./design-lab";
 
 const { payer, invoice } = order;
-const payerName = payer.name.replace(
-  /^ООО Учебный покупатель$/,
-  "ООО «Покупатель»",
-);
-const displaySku = (sku: string) => sku.replace(/^DEMO-/, "");
 const steps = ["Принята", "Подбор товаров", "Предложение", "Согласована"];
 
 function Header({
@@ -73,7 +68,7 @@ function Header({
         <Popover.Root>
           <Popover.Trigger className="payer">
             <Building2 size={18} />
-            <span>{payerName}</span>
+            <span>{payer.name}</span>
             <ChevronDown size={16} />
           </Popover.Trigger>
           <Popover.Portal>
@@ -84,12 +79,12 @@ function Header({
               className="details panel"
             >
               <h2>Реквизиты плательщика</h2>
-              <p>{payerName}</p>
+              <p>{payer.name}</p>
               <dl>
                 {Object.entries({
                   ИНН: payer.inn,
                   КПП: payer.kpp,
-                  Адрес: payer.address.replace(/^Учебный адрес, /, ""),
+                  Адрес: payer.address,
                   "Эл. почта": payer.email,
                 }).map(([label, value]) => (
                   <div className="flex justify-between gap-2" key={label}>
@@ -106,6 +101,31 @@ function Header({
   );
 }
 
+function PaymentStatus({
+  paid,
+  change,
+}: {
+  paid: boolean;
+  change: (paid: boolean) => void;
+}) {
+  return (
+    <label className={paid ? "badge ok" : "badge"} title="Сменить статус оплаты в демо">
+      <span>{paid ? "Оплачен" : "Не оплачен"}</span>
+      <ChevronDown size={14} />
+      <select
+        aria-label="Статус оплаты (демо)"
+        value={paid ? "paid" : "unpaid"}
+        onChange={(event) => change(event.target.value === "paid")}
+      >
+        <optgroup label="Демо · статус счёта">
+          <option value="unpaid">Не оплачен</option>
+          <option value="paid">Оплачен</option>
+        </optgroup>
+      </select>
+    </label>
+  );
+}
+
 function Summary({
   step,
   showPending,
@@ -113,7 +133,8 @@ function Summary({
   step: number;
   showPending: () => void;
 }) {
-  const { items, count, total, paid } = getOrder(step);
+  const { items, count, total } = getOrder(step);
+  const [paid, setPaid] = useState(order.paymentStatus === "paid");
   return (
     <section className="overview">
       <div className="status">
@@ -148,39 +169,44 @@ function Summary({
         </p>
         <ShippingPlan items={items} paid={paid} />
       </div>
-      <div className="invoice">
-        <div className="flex items-center gap-3 flex-wrap">
-          <strong>{count ? money(total) : "Счёт готовится"}</strong>
-          {!!count && (
-            <span className={paid ? "badge ok" : "badge"}>
-              {paid ? "Оплачен" : "Не оплачен"}
-            </span>
-          )}
+      <section className="invoice" aria-label="Счёт и оплата">
+        <div>
+          {!!count && <div className="invoice-id">Счёт №{invoice.number}</div>}
+          <div className="flex items-center gap-3 flex-wrap">
+            <strong>{count ? money(total) : "Счёт готовится"}</strong>
+            {!!count && <PaymentStatus paid={paid} change={setPaid} />}
+          </div>
         </div>
-        <p>
+        <p aria-live="polite">
           {!count
             ? "Сумма появится после подбора."
             : step === 1
-              ? "За 9 позиций. Сумма может измениться."
-              : "За 9 позиций без тройника DN160/110."}
+              ? "За 9 позиций. Итог заявки может измениться."
+              : step === 2
+                ? "За 9 позиций без тройника DN160/110."
+                : paid
+                  ? "Оплата получена. Товары готовят к отгрузке."
+                  : "Подготовка к отгрузке начнётся после оплаты."}
+          {paid && !!count && <span className="pdf-note">В PDF указан статус на дату выставления.</span>}
         </p>
         {!!count && (
           <div className="bill-actions">
             <a
               className="download"
               href={process.env.NEXT_PUBLIC_BASE_PATH + invoice.url}
-              download={`Счёт-${order.number}.pdf`}
+              download={`Счёт-${invoice.number}.pdf`}
             >
               <Download size={18} />
               Скачать счёт <span>PDF</span>
             </a>
             <InvoicePreview
               url={process.env.NEXT_PUBLIC_BASE_PATH + invoice.url}
-              number={order.number}
+              number={invoice.number}
+              paid={paid}
             />
           </div>
         )}
-      </div>
+      </section>
     </section>
   );
 }
@@ -244,7 +270,7 @@ function Details({
           {process.env.NEXT_PUBLIC_DESIGN_LAB === "1" && <ProductSpecs item={item} />}
           <p>
             {item.supplierSku
-              ? "Арт. " + displaySku(item.supplierSku)
+              ? "Арт. " + item.supplierSku
               : pending
                 ? "Предложение ещё не поступило."
                 : "Поставщик подтвердил отсутствие товара."}
@@ -457,7 +483,7 @@ export default function Home() {
                             <small>
                               {row.quantity} {row.unit}
                               {row.supplierSku &&
-                                " · Арт. " + displaySku(row.supplierSku)}
+                                " · Арт. " + row.supplierSku}
                             </small>
                           </span>
                           {row.lineTotalKopecks === null ? (

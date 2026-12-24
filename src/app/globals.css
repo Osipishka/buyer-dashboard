@@ -36,6 +36,7 @@ a {
 button:focus-visible,
 a:focus-visible,
 .stage-selector:focus-within,
+.badge:focus-within,
 canvas:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -85,7 +86,9 @@ header .wrap {
   border-radius: 8px;
   background: var(--soft);
 }
-.stage-selector select {
+.stage-selector select,
+.badge select {
+  cursor: pointer;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -237,7 +240,26 @@ dt,
   letter-spacing: -1.1px;
   line-height: 1.25;
 }
+.invoice-id {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--secondary);
+  margin-bottom: 4px;
+}
+.invoice .pdf-note {
+  display: block;
+  margin-top: 4px;
+}
+.pdf-window p.pdf-note {
+  padding: 10px 14px;
+  font-size: 14px;
+  background: #fff5eb;
+}
 .badge {
+  position: relative;
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 6px 8px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -251,6 +273,10 @@ dt,
   height: 8px;
   border: 1.5px solid currentColor;
   border-radius: 50%;
+}
+.badge.ok {
+  color: #17613e;
+  background: #e6f4ec;
 }
 .ok::before {
   background: #22734b;
@@ -1271,6 +1297,10 @@ header { background:white; }
 .plan-body p { margin:13px 0; animation:none; }
 .plan-foot { padding-top:16px; border-top:1px solid var(--line); }
 .plan-foot button { gap:7px; }
+@media (min-width: 1101px) and (max-width: 1360px) {
+  .bill-actions .download span { display: none; }
+  .bill-actions .download { padding-inline: 12px; }
+}
 @media(max-width:1100px){
   .overview { grid-template-columns:1fr; gap:15px; }
   .invoice { border-left:0; border-top:1px solid var(--line); padding:14px 0 0; display:flex; align-items:center; gap:16px; justify-content:space-between; }
@@ -1280,6 +1310,7 @@ header { background:white; }
   .overview,.workspace { margin:12px 0; padding:17px 14px; border-radius:15px; }
   .wrap { width:95%; }
   .invoice { display:block; padding:14px; margin:0; border:0; }
+  .invoice .badge:not(.ok) { background: white; }
   .invoice p { margin:6px 0 13px; }
   .positions { padding:0; }
   .plan-open { width:100%; justify-content:center; height:40px; }

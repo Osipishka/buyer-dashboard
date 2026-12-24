@@ -21,7 +21,7 @@ export const scenarios = [
   ],
   [
     "Заявка согласована",
-    "Вы согласовали 9 позиций. Оплата получена, поставщики готовят товары к отгрузке.",
+    "Вы согласовали 9 позиций без тройника DN160/110. Подбор завершён.",
   ],
 ];
 
@@ -54,7 +54,7 @@ export function getOrder(step: number) {
     (sum, item) => sum + (item.lineTotalKopecks ?? 0),
     0,
   );
-  return { items, count, total, paid: step === 3 };
+  return { items, count, total };
 }
 
 export type Item = ReturnType<typeof getOrder>["items"][number];
