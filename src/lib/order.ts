@@ -1,5 +1,11 @@
 import order from "@/data/order.json";
 
+const plurals = new Intl.PluralRules("ru");
+export function positionCount(count: number) {
+  const form = plurals.select(count);
+  return count + " " + (form === "one" ? "позиция" : form === "few" ? "позиции" : "позиций");
+}
+
 export const scenarios = [
   [
     "Заявка принята",

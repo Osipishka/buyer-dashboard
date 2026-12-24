@@ -23,6 +23,7 @@ import order from "@/data/order.json";
 import { getOrder, money, scenarios, type Item } from "@/lib/order";
 import { ProductView, preview } from "./product-view";
 import { ShippingPlan } from "./shipping-plan";
+import { DesignPicker, OrderBreakdown, ProductSpecs, useDesign } from "./design-lab";
 
 const { payer, invoice } = order;
 const payerName = payer.name.replace(
@@ -240,6 +241,7 @@ function Details({
             {matched ? "Подобрано" : pending ? "Ждёт подбора" : "Нет в наличии"}
           </span>
           <h3>{item.supplierName ?? item.clientName}</h3>
+          {process.env.NEXT_PUBLIC_DESIGN_LAB === "1" && <ProductSpecs item={item} />}
           <p>
             {item.supplierSku
               ? "Арт. " + displaySku(item.supplierSku)
@@ -295,6 +297,7 @@ function Details({
 }
 
 export default function Home() {
+  const design = useDesign();
   const [step, setStep] = useState(1);
   const [filter, setFilter] = useState(0);
   const [query, setQuery] = useState("");
@@ -334,7 +337,7 @@ export default function Home() {
     observer.observe(list);
     observer.observe(row);
     return () => observer.disconnect();
-  }, [item, query, filter, step]);
+  }, [item, query, filter, step, design]);
   function reset() {
     setQuery("");
     setFilter(0);
@@ -359,7 +362,8 @@ export default function Home() {
   }
   const details = { item, index, length: visible.length };
   return (
-    <>
+    <div data-design={design}>
+      {process.env.NEXT_PUBLIC_DESIGN_LAB === "1" && <DesignPicker design={design} />}
       <Header
         step={step}
         change={(i) => {
@@ -376,6 +380,7 @@ export default function Home() {
             choose(items.find((i) => i.status === "pending")!.id);
           }}
         />
+        {(design === "procurement" || design === "studio") && <OrderBreakdown items={items} />}
         <div className="workspace">
           <section className="positions">
             <h2>
@@ -508,6 +513,6 @@ export default function Home() {
           />
         )}
       </dialog>
-    </>
+    </div>
   );
 }

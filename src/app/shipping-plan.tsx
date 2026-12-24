@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronRight, Download, Truck, X } from "lucide-react";
-import { type Item, money } from "@/lib/order";
+import { type Item, money, positionCount } from "@/lib/order";
 import order from "@/data/order.json";
 import { preview } from "./product-view";
 
@@ -79,29 +79,29 @@ export function ShippingPlan({ items, paid }: { items: Item[]; paid: boolean }) 
           <button aria-label="Закрыть план" onClick={()=>dialog.current?.close()}><X/></button>
         </div>
         <div className="plan-options">
-          <label>{paid ? "Дата для расчёта" : "Если оплатить"}
+          <label>{paid ? "Дата оплаты для расчёта" : "Планируемая дата оплаты"}
             <input type="date" min="1900-01-01" max="9998-12-31" value={payment}
               onChange={event=>setPayment(event.target.value)} />
           </label>
           <div role="group" aria-label="Способ отгрузки">
-            {["По готовности","Всё вместе"].map((text,i)=><button key={text} aria-pressed={together === !!i} onClick={()=>setTogether(!!i)}>{text}</button>)}
+            {["По партиям","Всё вместе"].map((text,i)=><button key={text} aria-pressed={together === !!i} onClick={()=>setTogether(!!i)}>{text}</button>)}
           </div>
         </div>
         <div aria-live="polite">
-          <div className="plan-highlight">
-            <Truck size={24}/>
-            <div><small>{together ? "Общая отгрузка" : "Первая отгрузка"}</small>
-              <strong>{windowText(plan[0].first, plan[0].last)}</strong>
-            </div>
+          <div className="plan-hint">
+            <Truck size={20}/>
+            <span>{together
+              ? "Все подобранные товары отгрузят со склада, когда будет готова последняя позиция."
+              : "Товары можно отгружать со склада по мере готовности. Разделение на партии согласуйте с поставщиком."}</span>
           </div>
+          {!valid && <p role="alert">Укажите дату оплаты для расчёта сроков.</p>}
           <div className="plan-bars">
             {plan.map((group,i)=><details key={group.first + "-" + together}>
               <summary>
-                <span>Партия {i+1} · {group.rows.length} поз.</span>
-                <b>{money(sum(group.rows))}</b><ChevronDown size={16}/>
-                <div className="track">{Array.from({length:last.last},(_,day)=>
-                  <i key={day} data-active={day+1>=group.first && day+1<=group.last}>{day+1}</i>)}</div>
-                <small>{group.first}–{group.last} раб. дн. · {windowText(group.first,group.last)}</small>
+                <small>{together ? "Одна отгрузка" : "Партия " + (i+1)} · через {group.first}–{group.last} {group.last === 3 ? "рабочих дня" : "рабочих дней"}</small>
+                <strong>{valid ? windowText(group.first,group.last) : "Дата не выбрана"}</strong>
+                <b>{money(sum(group.rows))}</b>
+                <span className="plan-toggle">{positionCount(group.rows.length)} <ChevronDown size={16}/></span>
               </summary>
               {group.rows.map(item=><div key={item.id} className="manifest">
                 <i style={{backgroundImage:preview(item.id)}}/>{item.clientName}<b>{item.quantity} {item.unit}</b>
@@ -109,8 +109,8 @@ export function ShippingPlan({ items, paid }: { items: Item[]; paid: boolean }) 
             </details>)}
           </div>
         </div>
-        {excluded.map(item=><p key={item.id}>Вне плана · {item.clientName} — {item.status==="pending"?"в подборе":"нет в наличии"}.</p>)}
-        <p>Ориентировочные даты отгрузки со склада. Считаем будни со следующего дня после оплаты без учёта праздников. Разделение на партии нужно согласовать с поставщиком.</p>
+        {excluded.map(item=><p key={item.id} className="plan-excluded"><b>Вне плана</b> · {item.clientName} — {item.status==="pending"?"ещё подбираем, цена и срок неизвестны":"нет в наличии"}.</p>)}
+        <p>Даты отгрузки ориентировочные. Срок доставки до вас в расчёт не входит. Считаем будни со следующего дня после оплаты без учёта праздников.</p>
         <div className="plan-foot"><div><small>Стоимость товаров</small><strong>{money(sum(rows))}</strong></div>
           <button className="download" disabled={!valid} onClick={save}><Download size={16}/> Скачать CSV</button>
         </div>

@@ -165,7 +165,6 @@ export function mount(canvas: HTMLCanvasElement) {
     antialias: true,
     preserveDrawingBuffer: true,
   });
-  renderer.setSize(840, 720, false);
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-3.5, 3.5, 3, -3, 0.1, 80);
   camera.position.set(0, 7.8, 18);
@@ -226,6 +225,23 @@ export function mount(canvas: HTMLCanvasElement) {
     current.rotation.set(pitch, yaw, 0);
     renderer.render(scene, camera);
   }
+  function resize() {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (!width || !height) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2, 2560 / Math.max(width, height));
+    renderer.setSize(Math.round(width * ratio), Math.round(height * ratio), false);
+    // Keep the original framing while extending the viewport on the longer axis.
+    const units = Math.max(7 / width, 6 / height);
+    camera.right = width * units / 2;
+    camera.left = -camera.right;
+    camera.top = height * units / 2;
+    camera.bottom = -camera.top;
+    camera.updateProjectionMatrix();
+    paint();
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  resize();
   function show(id: number, section = false) {
     if (current) {
       scene.remove(current);
@@ -308,6 +324,7 @@ export function mount(canvas: HTMLCanvasElement) {
       frame = requestAnimationFrame(tick);
     },
     dispose() {
+      observer.disconnect();
       cancelAnimationFrame(frame);
       clear(scene);
       env.dispose();

@@ -1,6 +1,6 @@
 # Складно · кабинет покупателя
 
-[Открыть кабинет](https://osipishka.github.io/buyer-dashboard/) · [Исходный код](https://github.com/Osipishka/buyer-dashboard)
+[Открыть кабинет](https://buyer.94-29-43-64.sslip.io/) · [Исходный код](https://github.com/Osipishka/buyer-dashboard)
 
 Кабинет показывает заявку №853933, предложения поставщиков и учебный PDF. Все данные вымышлены. Счёт не предназначен для оплаты.
 
@@ -55,25 +55,25 @@ pnpm check
 
 ## Публикация на сервере
 
-Кабинет опубликован на GitHub Pages по пути `/buyer-dashboard/`. Статическая сборка включает HTML, скрипты, стили, шрифты, изображения и PDF. Node.js нужен только при сборке.
+Основной сайт работает в корне отдельного HTTPS-домена через Caddy и Nginx. Статическая сборка включает HTML, скрипты, стили, шрифты, изображения и PDF. Node.js нужен только при сборке.
 
 Чтобы воспроизвести публикацию на своём HTTPS-хостинге, выполните в PowerShell после установки зависимостей
 
 ```powershell
-$env:PAGES_BUILD = "1"
+$env:STATIC_SITE = "1"
 pnpm build
 if ($LASTEXITCODE -ne 0) { throw "Ошибка сборки" }
-Remove-Item Env:PAGES_BUILD
+Remove-Item Env:STATIC_SITE
 ```
 
-Перенесите содержимое `out/` в пустой каталог `buyer-dashboard/` в корне сайта, сохранив структуру `_next/` и `materials/`. Настройте выдачу `index.html` при открытии каталога и стандартные MIME-типы для CSS, JS, WOFF2 и PDF. При изменении пути обновите basePath в next.config.ts до сборки. Для проверки укажите URL с завершающим слешем в TEST_URL и выполните `pnpm test`.
+Перенесите содержимое `out/` в корневой каталог сайта, сохранив структуру `_next/` и `materials/`. Настройте выдачу `index.html` при открытии каталога и стандартные MIME-типы для CSS, JS, MJS, WebP, WOFF2 и PDF. При изменении пути обновите basePath в next.config.ts до сборки. Для проверки укажите URL с завершающим слешем в TEST_URL и выполните `pnpm test`.
 
 ## Сборка для отдельного домена
 
 Для размещения в корне отдельного сайта выполните в PowerShell
 
 ```powershell
-Remove-Item Env:PAGES_BUILD -ErrorAction SilentlyContinue
+Remove-Item Env:STATIC_SITE -ErrorAction SilentlyContinue
 $env:STATIC_SITE = "1"
 pnpm build
 if ($LASTEXITCODE -ne 0) { throw "Ошибка сборки" }
@@ -94,7 +94,7 @@ Remove-Item Env:PAGES_BUILD
 pnpm dlx gh-pages -d out --nojekyll
 ```
 
-Команда публикует содержимое out в ветку gh-pages. В настройках репозитория выберите Pages → Deploy from a branch → gh-pages → / (root). Файл .nojekyll сохраняет доступ к каталогу _next. Если изменили имя репозитория, обновите basePath в next.config.ts. Для проверки опубликованного сайта выполните `$env:TEST_URL = "https://osipishka.github.io/buyer-dashboard/"`, затем `pnpm test`.
+Команда публикует содержимое out в ветку gh-pages. В настройках репозитория выберите Pages → Deploy from a branch → gh-pages → / (root). Файл .nojekyll сохраняет доступ к каталогу _next. Если изменили имя репозитория, обновите basePath в next.config.ts. Для проверки опубликованного сайта выполните `$env:TEST_URL = "https://buyer.94-29-43-64.sslip.io/"`, затем `pnpm test`.
 
 ## Ограничения
 
