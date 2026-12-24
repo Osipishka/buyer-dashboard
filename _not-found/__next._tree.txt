@@ -1,4 +1,4 @@
-:HL["/buyer-dashboard/_next/static/chunks/316s65xthw_6b.css","style"]
+:HL["/buyer-dashboard/_next/static/chunks/0h5wvme1t97jq.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"tZH7TgvkMHc2yVfJp4YOq","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"IUJk7ktnUVWnrluzw9qfS","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
