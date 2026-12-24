@@ -20,7 +20,7 @@ test("Загрузка страницы, стилей, шрифтов и скр�
   expect(
     await page.evaluate(() =>
       Array.from(document.fonts).some(
-        (font) => font.family.includes("Manrope") && font.status === "loaded",
+        (font) => font.family.includes("Onest") && font.status === "loaded",
       ),
     ),
   ).toBe(true);

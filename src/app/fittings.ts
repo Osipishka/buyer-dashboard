@@ -212,6 +212,8 @@ export function mount(canvas: HTMLCanvasElement) {
       scene.remove(current);
       clear(current);
     }
+    camera.zoom = 1;
+    camera.updateProjectionMatrix();
     const part = model(id);
     current = part;
     scene.add(part);
@@ -266,6 +268,25 @@ export function mount(canvas: HTMLCanvasElement) {
       yaw += dx * 0.013;
       pitch = T.MathUtils.clamp(pitch + dy * 0.01, -0.7, 0.7);
       paint();
+    },
+    zoom(factor: number) {
+      camera.zoom = T.MathUtils.clamp(camera.zoom * factor, 0.6, 3);
+      camera.updateProjectionMatrix();
+      paint();
+    },
+    coast(speed: number) {
+      cancelAnimationFrame(frame);
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      let last = performance.now();
+      function tick(now: number) {
+        const dt = Math.min(40, now - last);
+        last = now;
+        speed *= Math.exp(-dt / 180);
+        yaw += speed * dt * 0.013;
+        paint();
+        if (Math.abs(speed) > 0.01) frame = requestAnimationFrame(tick);
+      }
+      frame = requestAnimationFrame(tick);
     },
     dispose() {
       cancelAnimationFrame(frame);

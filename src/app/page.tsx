@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useLayoutEffect } from "react";
 import {
   ArrowRight,
   Building2,
@@ -17,13 +17,17 @@ import {
   CircleCheck,
   Info,
 } from "lucide-react";
+import { InvoicePreview } from "./invoice-preview";
 import { Popover } from "radix-ui";
 import order from "@/data/order.json";
 import { getOrder, money, scenarios, type Item } from "@/lib/order";
 import { ProductView, preview } from "./product-view";
 
 const { payer, invoice } = order;
-const payerName = payer.name.replace(/^ООО Учебный покупатель$/, "ООО «Покупатель»");
+const payerName = payer.name.replace(
+  /^ООО Учебный покупатель$/,
+  "ООО «Покупатель»",
+);
 const displaySku = (sku: string) => sku.replace(/^DEMO-/, "");
 const steps = ["Принята", "Подбор товаров", "Предложение", "Согласована"];
 
@@ -158,14 +162,20 @@ function Summary({
               : "За 9 позиций без тройника DN160/110."}
         </p>
         {!!count && (
-          <a
-            className="download"
-            href={process.env.NEXT_PUBLIC_BASE_PATH + invoice.url}
-            download={`Счёт-${order.number}.pdf`}
-          >
-            <Download size={18} />
-            Скачать счёт <span>PDF</span>
-          </a>
+          <div className="bill-actions">
+            <a
+              className="download"
+              href={process.env.NEXT_PUBLIC_BASE_PATH + invoice.url}
+              download={`Счёт-${order.number}.pdf`}
+            >
+              <Download size={18} />
+              Скачать счёт <span>PDF</span>
+            </a>
+            <InvoicePreview
+              url={process.env.NEXT_PUBLIC_BASE_PATH + invoice.url}
+              number={order.number}
+            />
+          </div>
         )}
       </div>
     </section>
@@ -223,8 +233,8 @@ function Details({
           key={item.id + item.status}
           aria-live="polite"
         >
-          <span className={matched ? "match" : "match waiting"}>
-            {matched ? <CircleCheck size={16} /> : <Clock3 size={16} />}
+          <span className="match" data-status={item.status}>
+            {matched ? <CircleCheck size={16} /> : pending ? <Clock3 size={16} /> : <Info size={16} />}
             {matched ? "Подобрано" : pending ? "Ждёт подбора" : "Нет в наличии"}
           </span>
           <h3>{item.supplierName ?? item.clientName}</h3>
@@ -303,6 +313,26 @@ export default function Home() {
     visible.findIndex((item) => item.id === selected),
   );
   const item = visible[index];
+  const highlight = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const marker = highlight.current;
+    const row = item && document.getElementById("position-" + item.id);
+    if (!marker || !row) return;
+    const list = marker.parentElement!;
+    function sync() {
+      if (!marker || !row) return;
+      marker.style.transform =
+        "translateY(" +
+        (row.getBoundingClientRect().top - list.getBoundingClientRect().top) +
+        "px)";
+      marker.style.height = row.offsetHeight + "px";
+    }
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(list);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [item, query, filter, step]);
   function reset() {
     setQuery("");
     setFilter(0);
@@ -382,44 +412,64 @@ export default function Home() {
                 </button>
               ))}
             </div>
-            <table aria-label="Товары из заявки">
-              <tbody>
-                {visible.map((row) => (
-                  <tr key={row.id}>
-                    <td>
-                      <button
-                        className="position"
-                        id={"position-" + row.id}
-                        aria-pressed={item.id === row.id}
-                        onClick={() => choose(row.id)}
-                      >
-                        <span
-                          className="thumb"
-                          style={{ backgroundImage: preview(row.id) }}
-                        />
-                        <span className="name">
-                          {row.clientName}
-                          <small>
-                            {row.quantity} {row.unit}
-                            {row.supplierSku && " · Арт. " + displaySku(row.supplierSku)}
-                          </small>
-                        </span>
-                        {row.lineTotalKopecks === null ? (
-                          <span className="missing">
-                            {row.status === "pending"
-                              ? "В подборе"
-                              : "Нет в наличии"}
+            <div className="rows">
+              {item && <div ref={highlight} className="selection" />}
+              <table
+                aria-label="Товары из заявки"
+                onKeyDown={(e) => {
+                  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+                  e.preventDefault();
+                  const current = visible.findIndex(
+                    (row) =>
+                      "position-" + row.id === (e.target as HTMLElement).id,
+                  );
+                  const next =
+                    visible[current + (e.key === "ArrowUp" ? -1 : 1)];
+                  if (next) {
+                    select(next.id);
+                    document.getElementById("position-" + next.id)?.focus();
+                  }
+                }}
+              >
+                <tbody>
+                  {visible.map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        <button
+                          className="position"
+                          id={"position-" + row.id}
+                          aria-pressed={item.id === row.id}
+                          onClick={() => choose(row.id)}
+                        >
+                          <span
+                            className="thumb"
+                            style={{ backgroundImage: preview(row.id) }}
+                          />
+                          <span className="name">
+                            {row.clientName}
+                            <small>
+                              {row.quantity} {row.unit}
+                              {row.supplierSku &&
+                                " · Арт. " + displaySku(row.supplierSku)}
+                            </small>
                           </span>
-                        ) : (
-                          <b>{money(row.lineTotalKopecks)}</b>
-                        )}
-                        <ChevronRight size={16} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                          {row.lineTotalKopecks === null ? (
+                            <span className="missing" data-status={row.status}>
+                              {row.status === "pending"
+                                ? "В подборе"
+                                : "Нет в наличии"}
+                            </span>
+                          ) : (
+                            <b>{money(row.lineTotalKopecks)}</b>
+                          )}
+                          <ChevronRight size={16} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             {!item && (
               <div className="empty">
                 Нет подходящих позиций.{" "}
